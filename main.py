@@ -28,6 +28,17 @@ deleted_messages_cache = {}
 async def on_ready():
     print(f'Бот {bot.user} готов к работе!')
     print(f'Логи будут отправляться в канал с ID: {LOG_CHANNEL_ID}')
+    
+    # Устанавливаем статус "В сети"
+    try:
+        await bot.change_presence(
+            status=discord.Status.online, 
+            activity=discord.Game(name="слежу за порядком")
+        )
+        print("Статус 'В сети' успешно установлен.")
+    except Exception as e:
+        print(f"Не удалось установить статус: {e}")
+
     # Проверяем, видит ли бот канал для логов
     channel = bot.get_channel(LOG_CHANNEL_ID)
     if not channel:
@@ -86,7 +97,7 @@ async def on_message_delete(message):
         "content": message.content,
         "channel": message.channel,
         "time": message.created_at,
-        "attachments": [att.url for att in message.attachments] # Сохраняем ссылки на файлы, если были
+        "attachments": [att.url for att in message.attachments]
     }
 
     # Ждём 2 секунды, чтобы аудит-лог успел обновиться
@@ -96,7 +107,6 @@ async def on_message_delete(message):
     if message.id in deleted_messages_cache:
         data = deleted_messages_cache.pop(message.id)
         
-        # Формируем красивое сообщение (Embed)
         embed = discord.Embed(
             title="🗑️ Сообщение удалено",
             description=f"**Автор:** {data['author'].mention}\n**Канал:** {data['channel'].mention}",
@@ -130,7 +140,6 @@ async def on_audit_log_entry_create(entry):
     if not log_channel:
         return
 
-    # Формируем сообщение
     embed = discord.Embed(
         title="🗑️ Сообщение удалено модератором",
         description=f"**Автор:** {data['author'].mention}\n**Удалил:** {entry.user.mention}\n**Канал:** {data['channel'].mention}",
@@ -146,9 +155,17 @@ async def on_audit_log_entry_create(entry):
     await log_channel.send(embed=embed)
 
 # --- ЗАПУСК ---
-# Токен берется из переменной окружения на хостинге или из файла .env
-TOKEN = os.getenv('DISCORD_TOKEN')
-if TOKEN:
-    bot.run(TOKEN)
-else:
-    print("❌ Ошибка: Токен не найден! Проверь переменные окружения на хостинге.")
+if __name__ == '__main__':
+    TOKEN = os.getenv('DISCORD_TOKEN')
+    if TOKEN:
+        print("Попытка запуска бота...")
+        try:
+            bot.run(TOKEN)
+        except discord.LoginFailure:
+            print("❌ ОШИБКА: Неверный токен. Проверь переменную DISCORD_TOKEN на хостинге.")
+        except discord.PrivilegedIntentsRequired:
+            print("❌ ОШИБКА: Не включены привилегированные интенты (Message Content Intent или Server Members Intent) в Discord Developer Portal.")
+        except Exception as e:
+            print(f"❌ Критическая ошибка при запуске: {e}")
+    else:
+        print("❌ Ошибка: Токен не найден! Проверь переменные окружения на хостинге.")
